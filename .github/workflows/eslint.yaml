@@ -8,6 +8,9 @@ on:
     branches:
       - main
     paths:
+      - 'package.json'
+      - 'bun.lock'
+      - 'eslint.config.js'
       - 'src/**/*.tsx'
       - 'src/**/*.ts'
 
@@ -42,6 +45,9 @@ jobs:
           fi
 
           if git diff --quiet "$BASE_SHA...$HEAD_SHA" -- \
+              ':(glob)package.json' \
+              ':(glob)bun.lock' \
+              ':(glob)eslint.config.js' \
               ':(glob)src/**/*.tsx' \
               ':(glob)src/**/*.ts'; then
             echo 'run=false' >> "$GITHUB_OUTPUT"
@@ -62,6 +68,10 @@ jobs:
       - name: Install Dependencies
         if: ${{ steps.changes.outputs.run == 'true' }}
         run: bun ci
+
+      - name: Check Types
+        if: ${{ steps.changes.outputs.run == 'true' }}
+        run: bun next typegen && bun tsc --noEmit
 
       - name: Lint
         if: ${{ steps.changes.outputs.run == 'true' }}
