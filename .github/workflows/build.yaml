@@ -176,3 +176,13 @@ jobs:
               -o GlobalKnownHostsFile=/dev/null \
               -o UserKnownHostsFile="$directory/hosts" \
               "$USERNAME@$HOST" "deploy $DIGEST"
+
+      - name: Check The Deployed API Over HTTPS
+        env:
+          HOST: ${{ vars.CONTABO_SSH_HOST }}
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 15 --retry 3 \
+            --resolve "chillofi.nikkeyl.com:443:$HOST" \
+            https://chillofi.nikkeyl.com/api/get-music |
+            jq -e 'type == "array" and length > 0'
