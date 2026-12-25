@@ -6,6 +6,7 @@ const withNextIntl = createNextIntlPlugin('./src/app/i18n/get-request-config.ts'
 export default withNextIntl(
   defineConfig({
     output: 'standalone',
+    experimental: { inlineCss: true },
     images: {
       formats: ['image/webp'],
       remotePatterns: [

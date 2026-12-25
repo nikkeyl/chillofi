@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 
+import { getAudioFiles } from '@/config/get-audio-files';
 import { getImages } from '@/config/get-images';
 import { Controls } from '@/ui/controls/controls';
 import { Player } from '@/widgets/player/player';
@@ -10,8 +11,12 @@ import { ImageProvider } from './providers/image-provider/image.provider';
 import { NoiseProvider } from './providers/noise-provider/noise.provider';
 
 const HomePage = async () => {
-  const images = await getImages();
-  const translations = await getTranslations('labels');
+  const [images, translations, tracks, effects] = await Promise.all([
+    getImages(),
+    getTranslations('labels'),
+    getAudioFiles('music').catch(() => []),
+    getAudioFiles('effects').catch(() => []),
+  ]);
 
   const altTranslation = translations('alt');
   const controlsTranslation = translations('controls');
@@ -28,7 +33,7 @@ const HomePage = async () => {
     <NoiseProvider>
       <ImageProvider images={images}>
         <Screen alt={altTranslation} label={screenTranslation} />
-        <Controls label={controlsTranslation}>
+        <Controls clickSource={effects[0]} label={controlsTranslation}>
           <Switcher
             isNoise
             label={switcherControlTranslation}
@@ -39,6 +44,7 @@ const HomePage = async () => {
             label={playControlTranslation}
             labelledBy={playLabelTranslation}
             text={playLabelTranslation}
+            tracks={tracks}
             volumeControlLabel={volumeControlTranslation}
             volumeLabel={volumeLabelTranslation}
           />
