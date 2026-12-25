@@ -107,7 +107,7 @@ jobs:
           context: .
           push: ${{ github.event_name == 'push' }}
           labels: |
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.source=https://github.com/nikkeyl/chillofi
             org.opencontainers.image.revision=${{ github.sha }}
           tags: |
             ${{ env.IMAGE }}:${{ github.sha }}
@@ -157,7 +157,8 @@ jobs:
           set -euo pipefail
           umask 077
           [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
-          [[ "$USERNAME" == 'gha-chillofi' && -n "$HOST" && -n "$GH_TOKEN" ]] || exit 1
+          [[ "$USERNAME" == 'gha-chillofi' && -n "$HOST" ]] || exit 1
+          [[ -n "$GH_TOKEN" && -n "$KNOWN_HOSTS" ]] || exit 1
           directory=$(mktemp -d)
           trap 'rm -rf -- "$directory"' EXIT
           printf '%s\n' "$SSH_KEY" > "$directory/key"
@@ -166,10 +167,12 @@ jobs:
           proof=$(curl --fail --silent --show-error --max-time 20 --get \
             --data-urlencode "audience=urn:nikkeyl:contabo:deploy:$IMAGE@$DIGEST" \
             -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -er '.value | strings | select(length > 0)')
+            "$ACTIONS_ID_TOKEN_REQUEST_URL" |
+            jq -er '.value | strings | select(length > 0)')
           echo "::add-mask::$proof"
           printf '%s\n%s\n' "$proof" "$GH_TOKEN" |
             ssh -T -F /dev/null -i "$directory/key" -o IdentitiesOnly=yes \
               -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes \
-              -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile="$directory/hosts" \
+              -o GlobalKnownHostsFile=/dev/null \
+              -o UserKnownHostsFile="$directory/hosts" \
               "$USERNAME@$HOST" "deploy $DIGEST"
