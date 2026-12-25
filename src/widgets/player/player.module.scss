@@ -59,6 +59,7 @@
     appearance: none;
 
     background-image: var(--color-accent, $color-accent);
+    background-repeat: no-repeat;
 
     transition: scale var(--default-transition, $default-transition);
   }
@@ -79,6 +80,7 @@
     appearance: none;
 
     background-image: var(--color-accent, $color-accent);
+    background-repeat: no-repeat;
 
     transition: scale var(--default-transition, $default-transition);
   }

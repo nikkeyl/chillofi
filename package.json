@@ -33,6 +33,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@typescript/native": "npm:typescript@^7.1.2",
     "@typescript-eslint/eslint-plugin": "^8.77.0",
     "@typescript-eslint/parser": "^8.77.0",
     "conventional-changelog-conventionalcommits": "^10.4.3",
@@ -59,7 +60,7 @@
     "remark-preset-lint-recommended": "^7.0.1",
     "sass": "^2.3.0",
     "stylelint-define-config": "^18.0.0",
-    "typescript": "^7.1.2",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-plugin-css-modules": "^5.3.1"
   }
 }

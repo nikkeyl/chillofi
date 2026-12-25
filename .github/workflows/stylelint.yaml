@@ -8,6 +8,9 @@ on:
     branches:
       - main
     paths:
+      - 'package.json'
+      - 'bun.lock'
+      - 'stylelint.config.ts'
       - 'src/**/*.scss'
 
 permissions:
@@ -42,6 +45,9 @@ jobs:
           fi
 
           if git diff --quiet "$BASE_SHA...$HEAD_SHA" -- \
+              ':(glob)package.json' \
+              ':(glob)bun.lock' \
+              ':(glob)stylelint.config.ts' \
               ':(glob)src/**/*.scss'; then
             echo 'run=false' >> "$GITHUB_OUTPUT"
           else
