@@ -38,5 +38,15 @@ jobs:
                 and .auto_merge == null) | .number')
           [[ -n "$number" ]] || exit 0
           [[ "$number" =~ ^[0-9]+$ ]] || exit 1
+          # Merges by GITHUB_TOKEN do not trigger a push deployment.
+          files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number/files" \
+            --paginate --jq '.[].filename')
+          while read -r file; do
+            case "$file" in
+              .github/workflows/build.yaml) exit 0 ;;
+              .github/workflows/*.yaml) ;;
+              *) exit 0 ;;
+            esac
+          done <<< "$files"
           gh pr merge "$number" --repo "$GITHUB_REPOSITORY" \
             --auto --squash --match-head-commit "$HEAD_SHA"
