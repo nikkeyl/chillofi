@@ -23,11 +23,13 @@ WORKDIR /usr/src/app
 
 ENV NEXT_TELEMETRY_DISABLED=1
 
-USER bun
-
 COPY --from=builder /usr/src/app/.next/standalone ./
 COPY --from=builder /usr/src/app/.next/static ./.next/static
 COPY --from=builder /usr/src/app/public ./public
+
+RUN mkdir -p .next/cache && chown -R bun:bun .next/cache
+
+USER bun
 
 EXPOSE 3000
 
