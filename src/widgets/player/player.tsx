@@ -11,7 +11,7 @@ import style from './player.module.scss';
 import type { Props } from './player.props';
 
 const Player = (props: Props) => {
-  const { label, labelledBy, text, volumeControlLabel, volumeLabel } = props;
+  const { label, labelledBy, text, tracks, volumeControlLabel, volumeLabel } = props;
 
   const audioElementReference = useRef<HTMLAudioElement>(null);
   const audioContextReference = useRef<AudioContext | null>(null);
@@ -24,7 +24,6 @@ const Player = (props: Props) => {
   const [volume, setVolume] = useLocalStorage('current-volume', 0.5, {
     initializeWithValue: false,
   });
-  const [musicURLS, setMusicURLS] = useState<string[]>([]);
   const [trackIndex, setTrackIndex] = useState(0);
 
   const handleVolumeUpdate = (event: ChangeEvent<HTMLInputElement>) => {
@@ -67,9 +66,11 @@ const Player = (props: Props) => {
   };
 
   const handleTrackEnded = () => {
+    if (!tracks.length) return;
+
     isInternalToggleReference.current = true;
 
-    setTrackIndex((previousIndex) => (previousIndex + 1) % musicURLS.length);
+    setTrackIndex((previousIndex) => (previousIndex + 1) % tracks.length);
   };
 
   const handleAudioPause = () => {
@@ -99,17 +100,6 @@ const Player = (props: Props) => {
   };
 
   useEffect(() => {
-    const fetchMusic = async () => {
-      const response = await fetch('/api/get-music');
-      const music = await response.json();
-
-      setMusicURLS(music);
-    };
-
-    fetchMusic();
-  }, []);
-
-  useEffect(() => {
     if (gainNodeReference.current) {
       gainNodeReference.current.gain.value = volume;
 
@@ -122,14 +112,14 @@ const Player = (props: Props) => {
   }, [volume]);
 
   useEffect(() => {
-    if (!audioElementReference.current || musicURLS.length === 0) return;
+    if (!audioElementReference.current || tracks.length === 0) return;
 
     if (isActive) {
       audioElementReference.current.play();
     } else {
       audioElementReference.current.pause();
     }
-  }, [isActive, musicURLS, trackIndex]);
+  }, [isActive, tracks, trackIndex]);
 
   return (
     <>
@@ -167,7 +157,7 @@ const Player = (props: Props) => {
         onPause={handleAudioPause}
         onPlay={handleAudioPlay}
         ref={audioElementReference}
-        src={musicURLS[trackIndex]}
+        src={tracks[trackIndex]}
       >
         <track kind='captions' label='No captions' />
       </audio>
