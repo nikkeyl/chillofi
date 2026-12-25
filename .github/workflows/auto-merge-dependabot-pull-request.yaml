@@ -1,27 +1,42 @@
 name: Auto Merge Dependabot Pull Request
 
 on:
-  pull_request_target:
-    branches:
-      - main
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+    branches: ['dependabot/**']
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
   auto-merge-dependabot-pull-request:
     name: Auto Merge Dependabot Pull Request
-
-    if: ${{ github.actor == 'dependabot[bot]' }}
-
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    env:
-      PR_URL: ${{ github.event.pull_request.html_url }}
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
 
     steps:
-      - name: Merge
-        run: gh pr merge $PR_URL --auto --squash
+      - name: Enable Auto Merge For The Verified Bot Commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          number=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+            -f state=open -f base=main \
+            -f "head=$GITHUB_REPOSITORY_OWNER:$HEAD_BRANCH" |
+            jq -r --arg sha "$HEAD_SHA" --arg repo "$GITHUB_REPOSITORY" '
+              .[] | select(.user.login == "dependabot[bot]"
+                and .head.repo.full_name == $repo and .head.sha == $sha
+                and .auto_merge == null) | .number')
+          [[ -n "$number" ]] || exit 0
+          [[ "$number" =~ ^[0-9]+$ ]] || exit 1
+          gh pr merge "$number" --repo "$GITHUB_REPOSITORY" \
+            --auto --squash --match-head-commit "$HEAD_SHA"
