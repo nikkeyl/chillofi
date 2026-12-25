@@ -10,6 +10,9 @@ on:
     paths:
       - 'src/**/*.scss'
 
+permissions:
+  contents: read
+
 jobs:
   stylelint:
     name: StyleLint
@@ -22,6 +25,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Filter Changed Files
         id: changes
@@ -56,7 +60,7 @@ jobs:
 
       - name: Install Dependencies
         if: ${{ steps.changes.outputs.run == 'true' }}
-        run: bun i
+        run: bun ci
 
       - name: Lint
         if: ${{ steps.changes.outputs.run == 'true' }}
