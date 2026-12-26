@@ -28,6 +28,8 @@ on:
 permissions: {}
 
 env:
+  BUILD_TAG: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+  SOURCE: https://github.com/${{ github.repository }}
   IMAGE: ghcr.io/${{ github.repository }}
 
 jobs:
@@ -109,11 +111,11 @@ jobs:
           context: .
           push: ${{ github.event_name == 'push' }}
           labels: |
-            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.source=${{ env.SOURCE }}
             org.opencontainers.image.revision=${{ github.sha }}
           tags: |
             ${{ env.IMAGE }}:${{ github.sha }}
-            ${{ env.IMAGE }}:${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+            ${{ env.IMAGE }}:${{ env.BUILD_TAG }}
             ${{ env.IMAGE }}:latest
 
   attest:
