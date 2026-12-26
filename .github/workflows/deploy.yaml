@@ -12,7 +12,7 @@ on:
 permissions: {}
 
 env:
-  IMAGE: ghcr.io/nikkeyl/chillofi
+  IMAGE: ghcr.io/${{ github.repository }}
 
 jobs:
   deploy:
@@ -30,19 +30,17 @@ jobs:
       group: deploy-chillofi
       cancel-in-progress: false
     permissions:
-      actions: read
       contents: read
       attestations: read
       id-token: write
       packages: read
     steps:
-      - name: Download Image Digest
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      - name: Login To GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
         with:
-          name: image-digest-${{ github.event.workflow_run.run_attempt }}
-          path: ${{ runner.temp }}/release
-          run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ github.token }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
 
       - name: Deploy Verified Image To Contabo
         env:
@@ -51,11 +49,15 @@ jobs:
           HOST: ${{ vars.CONTABO_SSH_HOST }}
           USERNAME: ${{ vars.CONTABO_SSH_USERNAME }}
           GH_TOKEN: ${{ github.token }}
+          BUILD_ID: ${{ github.event.workflow_run.id }}
+          BUILD_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
         run: |
           set -euo pipefail
           ref="repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME"
           [[ "$(gh api "$ref" --jq .object.sha)" == "$GITHUB_SHA" ]] || exit 1
-          DIGEST=$(cat "$RUNNER_TEMP/release/image-digest")
+          DIGEST=$(docker buildx imagetools inspect \
+            "$IMAGE:$GITHUB_SHA-$BUILD_ID-$BUILD_ATTEMPT" \
+            --format '{{.Manifest.Digest}}')
           umask 077
           [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
           [[ "$USERNAME" == 'gha-chillofi' && -n "$HOST" ]] || exit 1
