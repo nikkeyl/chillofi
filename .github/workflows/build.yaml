@@ -28,7 +28,9 @@ on:
 permissions: {}
 
 env:
-  IMAGE: ghcr.io/nikkeyl/chillofi
+  BUILD_TAG: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+  SOURCE: https://github.com/${{ github.repository }}
+  IMAGE: ghcr.io/${{ github.repository }}
 
 jobs:
   build:
@@ -109,29 +111,12 @@ jobs:
           context: .
           push: ${{ github.event_name == 'push' }}
           labels: |
-            org.opencontainers.image.source=https://github.com/nikkeyl/chillofi
+            org.opencontainers.image.source=${{ env.SOURCE }}
             org.opencontainers.image.revision=${{ github.sha }}
           tags: |
             ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:${{ env.BUILD_TAG }}
             ${{ env.IMAGE }}:latest
-
-      - name: Save Image Digest
-        if: github.event_name == 'push'
-        env:
-          DIGEST: ${{ steps.publish.outputs.digest }}
-        run: |
-          set -euo pipefail
-          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
-          printf '%s\n' "$DIGEST" > "$RUNNER_TEMP/image-digest"
-
-      - name: Upload Image Digest
-        if: github.event_name == 'push'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: image-digest-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/image-digest
-          if-no-files-found: error
-          retention-days: 1
 
   attest:
     needs: build
