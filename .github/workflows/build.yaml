@@ -115,6 +115,24 @@ jobs:
             ${{ env.IMAGE }}:${{ github.sha }}
             ${{ env.IMAGE }}:latest
 
+      - name: Save Image Digest
+        if: github.event_name == 'push'
+        env:
+          DIGEST: ${{ steps.publish.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+          printf '%s\n' "$DIGEST" > "$RUNNER_TEMP/image-digest"
+
+      - name: Upload Image Digest
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: image-digest-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/image-digest
+          if-no-files-found: error
+          retention-days: 1
+
   attest:
     needs: build
     if: github.event_name == 'push' && github.repository == 'nikkeyl/chillofi'
@@ -131,60 +149,3 @@ jobs:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ needs.build.outputs.digest }}
           create-storage-record: false
-
-  deploy:
-    needs: [build, attest]
-    if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-      github.repository == 'nikkeyl/chillofi'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    concurrency:
-      group: deploy-chillofi
-      cancel-in-progress: false
-    permissions:
-      attestations: read
-      id-token: write
-      packages: read
-    steps:
-      - name: Deploy Verified Image To Contabo
-        env:
-          DIGEST: ${{ needs.build.outputs.digest }}
-          SSH_KEY: ${{ secrets.CONTABO_SSH_PRIVATE_KEY }}
-          KNOWN_HOSTS: ${{ vars.CONTABO_SSH_KNOWN_HOSTS }}
-          HOST: ${{ vars.CONTABO_SSH_HOST }}
-          USERNAME: ${{ vars.CONTABO_SSH_USERNAME }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          umask 077
-          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
-          [[ "$USERNAME" == 'gha-chillofi' && -n "$HOST" ]] || exit 1
-          [[ -n "$GH_TOKEN" && -n "$KNOWN_HOSTS" ]] || exit 1
-          directory=$(mktemp -d)
-          trap 'rm -rf -- "$directory"' EXIT
-          printf '%s\n' "$SSH_KEY" > "$directory/key"
-          printf '%s\n' "$KNOWN_HOSTS" > "$directory/hosts"
-          unset SSH_KEY KNOWN_HOSTS
-          proof=$(curl --fail --silent --show-error --max-time 20 --get \
-            --data-urlencode "audience=urn:nikkeyl:contabo:deploy:$IMAGE@$DIGEST" \
-            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL" |
-            jq -er '.value | strings | select(length > 0)')
-          echo "::add-mask::$proof"
-          printf '%s\n%s\n' "$proof" "$GH_TOKEN" |
-            ssh -T -F /dev/null -i "$directory/key" -o IdentitiesOnly=yes \
-              -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes \
-              -o GlobalKnownHostsFile=/dev/null \
-              -o UserKnownHostsFile="$directory/hosts" \
-              "$USERNAME@$HOST" "deploy $DIGEST"
-
-      - name: Check The Deployed API Over HTTPS
-        env:
-          HOST: ${{ vars.CONTABO_SSH_HOST }}
-        run: |
-          set -euo pipefail
-          curl -fsS --max-time 15 --retry 3 \
-            --resolve "chillofi.nikkeyl.com:443:$HOST" \
-            https://chillofi.nikkeyl.com/api/get-music |
-            jq -e 'type == "array" and length > 0'
